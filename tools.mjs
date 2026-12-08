@@ -1,8 +1,9 @@
 import fs from "node:fs";import path from "node:path";import os from "node:os";
+import {writeJson} from "./storage.mjs";
 import {detectIdentity,parseLine} from "./core.mjs";import {makeTreeIndex,historicalScan} from "./progress.mjs";
 const home=path.join(process.env.LOCALAPPDATA||path.join(os.homedir(),".local","share"),"PoEHub");
 function read(file){return JSON.parse(fs.readFileSync(path.join(home,file),"utf8").replace(/^\uFEFF/,""))}
-function write(file,data){fs.mkdirSync(home,{recursive:true});const p=path.join(home,file),tmp=p+"."+process.pid+".tmp";try{fs.writeFileSync(tmp,JSON.stringify(data,null,2));fs.renameSync(tmp,p)}finally{if(fs.existsSync(tmp))fs.unlinkSync(tmp)}}
+function write(file,data){fs.mkdirSync(home,{recursive:true});writeJson(path.join(home,file),data)}
 const command=process.argv[2];
 try{
  if(command==="tree"){

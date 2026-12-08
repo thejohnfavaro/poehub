@@ -52,10 +52,10 @@ jobs:
           if ($packages.Count -ne 1) { throw "Expected exactly one iCUE package, found $($packages.Count)" }
           New-Item -ItemType Directory -Force -Path widget-dist | Out-Null
           Copy-Item $packages[0].FullName -Destination 'widget-dist/PoEHub.icuewidget'
-          Copy-Item companion.mjs,core.mjs,progress.mjs,tools.mjs,Tools-PoEHub.cmd,Tools-PoEHub.ps1,Start-PoEHub.cmd,Setup-PoEHub.cmd,Setup-PoEHub.ps1,README.md -Destination widget-dist
+          Copy-Item companion.mjs,core.mjs,progress.mjs,storage.mjs,tools.mjs,Tools-PoEHub.cmd,Tools-PoEHub.ps1,Start-PoEHub.cmd,Setup-PoEHub.cmd,Setup-PoEHub.ps1,README.md -Destination widget-dist
       - uses: actions/upload-artifact@v4
         with:
-          name: PoEHub-Edge-0.2.0
+          name: PoEHub-Edge-0.2.1
           path: widget-dist/
           if-no-files-found: error
 
@@ -64,9 +64,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          Compress-Archive -Path widget-dist/* -DestinationPath PoEHub-0.2.0.zip -Force
-          gh release view v0.2.0 --repo ${{ github.repository }} *> $null
+          Compress-Archive -Path widget-dist/* -DestinationPath PoEHub-0.2.1.zip -Force
+          gh release view v0.2.1 --repo ${{ github.repository }} *> $null
           if ($LASTEXITCODE -ne 0) {
-            gh release create v0.2.0 PoEHub-0.2.0.zip widget-dist/PoEHub.icuewidget --repo ${{ github.repository }} --target ${{ github.sha }} --title 'PoEHub v0.2.0' --notes 'Broad MVP: activity, rewards, area generation, historical named events, passive dictionary, manual equipment/objectives, guide links, diagnostics and Edge progression panel.'
+            gh release create v0.2.1 PoEHub-0.2.1.zip widget-dist/PoEHub.icuewidget --repo ${{ github.repository }} --target ${{ github.sha }} --title 'PoEHub v0.2.1' --notes 'Windows snapshot sharing fix: atomic writes with a safe derived-snapshot fallback, retryable state persistence, and regression tests.'
             if ($LASTEXITCODE -ne 0) { throw 'Release publish failed' }
           }

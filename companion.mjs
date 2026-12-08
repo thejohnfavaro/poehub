@@ -4,6 +4,7 @@ import os from "node:os";
 import {StringDecoder} from "node:string_decoder";
 import {parseLine,normalizeBuild,classifyTargets,detectIdentity,identityTransition} from "./core.mjs";
 import {parseProgress,recordActivity,summarize,enrichBuild} from "./progress.mjs";
+import {writeJson,createStateFlusher,isSharingError} from "./storage.mjs";
 const home=path.join(process.env.LOCALAPPDATA||path.join(os.homedir(),".local","share"),"PoEHub");
 fs.mkdirSync(home,{recursive:true});
 const configPath=path.join(home,"config.json"),statePath=path.join(home,"state.json"),snapshotPath=path.join(home,"snapshot.json");
@@ -40,10 +41,13 @@ function select(next,reason){
  active=next;loadBuild();
 }
 sessions.set(active.name,emptySession());character(active.name);loadBuild();
-function save(p,v){const tmp=p+".tmp";fs.writeFileSync(tmp,JSON.stringify(v,null,2));fs.renameSync(tmp,p)}
+const stateFlusher=createStateFlusher(statePath);
+let snapshotWarnAt=0,stateWarnAt=0;
+function flushState(){try{stateFlusher.flush(state);stateWarnAt=0}catch(e){if(!stateWarnAt||Date.now()-stateWarnAt>30000){console.warn("Progress save delayed; will retry: "+e.message);stateWarnAt=Date.now()}}}
+function tryPublish(){try{publish();if(snapshotWarnAt)console.log("Edge snapshot publishing recovered.");snapshotWarnAt=0}catch(e){if(!snapshotWarnAt||Date.now()-snapshotWarnAt>30000){console.warn(isSharingError(e)?"Edge snapshot temporarily locked; collecting continues, will retry. Close duplicate PoEHub collectors if this persists.":"Edge snapshot update failed: "+e.message);snapshotWarnAt=Date.now()}}}
 function publish(){
  const c=character(active.name);
- save(snapshotPath,{schema:1,publishedUtc:new Date().toISOString(),character:active.name||"Awaiting character",identityKnown:!!active.name,level:c?.level??null,progress:summarize(c),historical:active.name&&history?.profiles&&Object.hasOwn(history.profiles,active.name)?{...history.profiles[active.name],earliest:history.earliest,latest:history.latest}:null,notes:active.name&&notes&&Object.hasOwn(notes,active.name)?notes[active.name]:null,treeAvailable:!!treeIndex,attribution:active.source,identityNotice,unattributed,logStatus,session:session()||null,totals:c,lastEvent,guide:build?{name:build.name,author:build.author,link:build.link,...classifyTargets(build,c?.level)}:null,buildError});
+ writeJson(snapshotPath,{schema:1,publishedUtc:new Date().toISOString(),character:active.name||"Awaiting character",identityKnown:!!active.name,level:c?.level??null,progress:summarize(c),historical:active.name&&history?.profiles&&Object.hasOwn(history.profiles,active.name)?{...history.profiles[active.name],earliest:history.earliest,latest:history.latest}:null,notes:active.name&&notes&&Object.hasOwn(notes,active.name)?notes[active.name]:null,treeAvailable:!!treeIndex,attribution:active.source,identityNotice,unattributed,logStatus,session:session()||null,totals:c,lastEvent,guide:build?{name:build.name,author:build.author,link:build.link,...classifyTargets(build,c?.level)}:null,buildError},{allowInPlace:true});
 }
 function refreshConfig(){
  const next=readConfig(),stamp=JSON.stringify(next);
@@ -59,13 +63,13 @@ function applyLine(line){
  const next=identityTransition(active,event,cfg.autoDetect!==false);
  if(next.name!==active.name||next.source!==active.source)select(next,event?.type==="boundary"?"Login/disconnect detected — awaiting identity":"Detected from named level-up");
  if(!active.name){if(parseLine(line,"")?.type==="zone")unattributed++;return}
- if(extra&&(extra.type==="generation"||extra.name===active.name)){recordActivity(character(active.name),extra,new Date().toISOString());save(statePath,state);return}
+ if(extra&&(extra.type==="generation"||extra.name===active.name)){recordActivity(character(active.name),extra,new Date().toISOString());stateFlusher.mark();return}
  const ev=parseLine(line,active.name);if(!ev)return;
  const c=character(active.name),s=session();
  if(ev.type==="level"){if(c.level===ev.level)return;c.level=ev.level;s.levels++}
  if(ev.type==="death"){c.deaths++;s.deaths++}
  if(ev.type==="zone"){c.zones++;s.zones++;c.lastZone=ev.zone;s.zone=ev.zone}
- lastEvent={...ev,at:new Date().toISOString()};recordActivity(c,ev,lastEvent.at);save(statePath,state);
+ lastEvent={...ev,at:new Date().toISOString()};recordActivity(c,ev,lastEvent.at);stateFlusher.mark();
 }
 function poll(){
  let fd;
@@ -84,6 +88,6 @@ function poll(){
  }catch(e){logStatus="log unavailable: "+(e.code||e.message);if(active.name&&cursor!==null)select({name:null,source:"awaiting"},"Log unavailable — awaiting identity")}
  finally{if(fd!==undefined)fs.closeSync(fd)}
 }
-function tick(){try{refreshConfig();refreshExtras();poll();publish()}catch(e){console.error(e.message)}}
+function tick(){try{refreshConfig();refreshExtras();poll()}catch(e){console.error(e.message)}finally{flushState();tryPublish()}}
 console.log("Tracking registered characters. Snapshot: "+snapshotPath);
 tick();setInterval(tick,2000);

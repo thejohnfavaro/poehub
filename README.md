@@ -1,4 +1,4 @@
-# PoEHub — 0.2.0
+# PoEHub — 0.2.1
 
 Local-first Path of Exile 2 statistics and optional build guidance for CORSAIR XENEON EDGE. Independent from Arcane Vault.
 
@@ -26,3 +26,6 @@ Now, Next, Other and Reviewed tabs separate current, future, untimed and manuall
 
 ## Broad MVP tools
 Run Tools-PoEHub.cmd (or Tools & Notes in setup). Refresh passive names downloads the public GGG tree export to a local cache; the collector picks up the cache automatically. Names missing from the export remain unnamed. Scan log history scans up to the last 32 MB of Client.txt for registered names; it replaces the separate historical report, never adds to live counters or assumes an active character from old logs. Diagnostics emits a local summary of collector and parser status without copying chat. Save an HTTPS guide reference, manually pasted gear text and objectives per character. Mobalytics data still enters via an exported .build; URL references do not scrape guides. The new Progress tab shows recent activity, last generated area level, counts of generation events (not map runs/completions), reward events, historical scan and manual notes. Reward events can identify registered characters, but actual log patterns still require field validation. No live XP, stash, equipment or Atlas completion access. Existing config and state remain compatible.
+
+### Windows snapshot sharing
+The collector prefers atomic replacement, but if iCUE or another reader temporarily prevents renaming snapshot.json, it may update the derived snapshot in place. The widget keeps its last valid snapshot during incomplete reads. If both writes are blocked, the collector keeps tracking and retries on the next heartbeat. Persistent state is written atomically and retried separately. If the warning persists, close duplicate collectors and restart one instance. Never delete state.json to fix a snapshot lock.

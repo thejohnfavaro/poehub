@@ -25,10 +25,12 @@ function Discover-Log {
 }
 $profiles = [ordered]@{}
 $active = ''
+$autoDetect = $true
 $logPath = Discover-Log
 if (Test-Path -LiteralPath $configPath) {
     $old = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
     $active = [string]$old.activeCharacter
+    if ($null -ne $old.autoDetect) { $autoDetect = [bool]$old.autoDetect }
     if ($old.logPath) { $logPath = [string]$old.logPath }
     if ($old.characters) {
         foreach ($p in $old.characters.PSObject.Properties) {
@@ -81,7 +83,11 @@ Label 'Mobalytics exported .build file (optional)' 16 252
 $build=Field 16 278 546
 $pick=Button 'Browse...' 575 275 109
 $pick.Add_Click({$p=Browse 'PoE2 build export (*.build)|*.build|JSON (*.json)|*.json';if($p){$build.Text=$p;$guidance.Checked=$true}})
-Label 'Save selects this character for the next collector launch. Restart after switching.' 16 325
+$auto = New-Object System.Windows.Forms.CheckBox
+$auto.Text='Automatically follow registered characters on named level-up'
+$auto.Checked=$autoDetect
+$auto.SetBounds(16,308,660,25);$form.Controls.Add($auto)
+Label 'Save confirms this character live. Restart only if the log path changes.' 16 336
 $save=Button 'Save' 16 364 110
 $start=Button 'Save && Start' 137 364 150
 $close=Button 'Close' 575 364 109
@@ -112,7 +118,7 @@ function Save-Profile {
         } catch {Alert 'This is not a recognized named JSON build export.';return $false}
     }
     $profiles[$name]=@{level=$n;guidance=$guidance.Checked;buildFile=$build.Text.Trim()}
-    $config=@{logPath=$log.Text.Trim();activeCharacter=$name;characters=$profiles}
+    $config=@{logPath=$log.Text.Trim();activeCharacter=$name;characters=$profiles;autoDetect=$auto.Checked;confirmedUtc=[DateTime]::UtcNow.ToString('o')}
     $tmp=$configPath+'.setup.tmp'
     [IO.File]::WriteAllText($tmp,($config | ConvertTo-Json -Depth 12), (New-Object System.Text.UTF8Encoding($false)))
     if([IO.File]::Exists($configPath)){[IO.File]::Replace($tmp,$configPath,$null)}else{[IO.File]::Move($tmp,$configPath)}
@@ -123,7 +129,8 @@ $save.Add_Click({try {if(Save-Profile){Alert 'Configuration saved.'}} catch {Ale
 $start.Add_Click({try {
     if(!(Get-Command node -ErrorAction SilentlyContinue)){Alert 'Install Node.js 22 or newer first.';return}
     if(Save-Profile){
-        Start-Process -FilePath (Join-Path $PSScriptRoot 'Start-PoEHub.cmd') -WorkingDirectory $PSScriptRoot
+        $answer = [System.Windows.Forms.MessageBox]::Show('Start a collector only if one is not already running. If it is running, choose No; your saved selection will apply live.','PoEHub','YesNo')
+        if($answer -eq 'Yes'){Start-Process -FilePath (Join-Path $PSScriptRoot 'Start-PoEHub.cmd') -WorkingDirectory $PSScriptRoot}
         $form.Close()
     }
 } catch {Alert $_.Exception.Message}})

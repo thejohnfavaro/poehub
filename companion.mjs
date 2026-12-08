@@ -2,48 +2,83 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import {StringDecoder} from "node:string_decoder";
-import {parseLine,normalizeBuild,classifyTargets} from "./core.mjs";
+import {parseLine,normalizeBuild,classifyTargets,detectIdentity,identityTransition} from "./core.mjs";
 const home=path.join(process.env.LOCALAPPDATA||path.join(os.homedir(),".local","share"),"PoEHub");
 fs.mkdirSync(home,{recursive:true});
 const configPath=path.join(home,"config.json"),statePath=path.join(home,"state.json"),snapshotPath=path.join(home,"snapshot.json");
 const candidates=[path.join(process.env["ProgramFiles(x86)"]||"C:/Program Files (x86)","Steam","steamapps","common","Path of Exile 2","logs","Client.txt"),path.join(process.env.ProgramFiles||"C:/Program Files","Grinding Gear Games","Path of Exile 2","logs","Client.txt")];
-if(!fs.existsSync(configPath))fs.writeFileSync(configPath,JSON.stringify({logPath:candidates.find(p=>fs.existsSync(p))||candidates[0],activeCharacter:"",characters:{}},null,2));
+if(!fs.existsSync(configPath))fs.writeFileSync(configPath,JSON.stringify({logPath:candidates.find(p=>fs.existsSync(p))||candidates[0],activeCharacter:"",characters:{},autoDetect:true},null,2));
 if(process.argv[2]==="setup"){console.log("Edit "+configPath);process.exit(0)}
-const cfg=JSON.parse(fs.readFileSync(configPath,"utf8").replace(/^\uFEFF/,""));
-const name=String(cfg.activeCharacter||"").trim();
-if(!name||!Object.hasOwn(cfg.characters||{},name)){console.error("Set activeCharacter and add that exact name under characters in "+configPath);process.exit(1)}
-const profile=cfg.characters[name];
+function readConfig(){return JSON.parse(fs.readFileSync(configPath,"utf8").replace(/^\uFEFF/,""))}
+let cfg=readConfig(),configStamp=JSON.stringify(cfg);
+const logPath=cfg.logPath;
+const validName=(n)=>typeof n==="string"&&Object.hasOwn(cfg.characters||{},n);
+if(!validName(cfg.activeCharacter)){console.error("Select a character using Setup-PoEHub.cmd");process.exit(1)}
 let state=fs.existsSync(statePath)?JSON.parse(fs.readFileSync(statePath,"utf8")):{characters:{}};
-const initial=Number.isInteger(profile.level)&&profile.level>=1&&profile.level<=100?profile.level:null;
-const character=Object.hasOwn(state.characters,name)?state.characters[name]:{level:initial,deaths:0,zones:0,lastZone:null};
-Object.defineProperty(state.characters,name,{value:character,enumerable:true,writable:true,configurable:true});
-let build=null,buildError=null;
-if(profile.guidance===true&&profile.buildFile){try{build=normalizeBuild(JSON.parse(fs.readFileSync(profile.buildFile,"utf8").replace(/^\uFEFF/,"")))}catch(e){buildError=e.message}}
-let cursor=null,identity=null,decoder=new StringDecoder("utf8"),pending="",session={startedUtc:new Date().toISOString(),deaths:0,zones:0,levels:0,zone:null},lastEvent=null,logStatus="waiting";
+let active={name:cfg.activeCharacter,source:"manual"},build=null,buildError=null;
+let cursor=null,fileIdentity=null,decoder=new StringDecoder("utf8"),pending="",lastEvent=null,logStatus="waiting",unattributed=0,identityNotice="";
+const sessions=new Map();
+function emptySession(){return {startedUtc:new Date().toISOString(),deaths:0,zones:0,levels:0,zone:null}}
+function character(name){
+ if(!name)return null;
+ if(!Object.hasOwn(state.characters,name)){
+ const v=cfg.characters[name]?.level;
+ Object.defineProperty(state.characters,name,{value:{level:Number.isInteger(v)&&v>=1&&v<=100?v:null,deaths:0,zones:0,lastZone:null},enumerable:true,writable:true,configurable:true});
+ }
+ return state.characters[name];
+}
+function session(){return active.name?sessions.get(active.name):null}
+function loadBuild(){
+ build=null;buildError=null;const profile=cfg.characters?.[active.name];
+ if(profile?.guidance===true&&profile.buildFile){try{build=normalizeBuild(JSON.parse(fs.readFileSync(profile.buildFile,"utf8").replace(/^\uFEFF/,"")))}catch(e){buildError=e.message}}
+}
+function select(next,reason){
+ if(active.name!==next.name){if(next.name){sessions.set(next.name,emptySession());character(next.name)}lastEvent=null;identityNotice=reason;}
+ active=next;loadBuild();
+}
+sessions.set(active.name,emptySession());character(active.name);loadBuild();
 function save(p,v){const tmp=p+".tmp";fs.writeFileSync(tmp,JSON.stringify(v,null,2));fs.renameSync(tmp,p)}
 function publish(){
- save(snapshotPath,{schema:1,publishedUtc:new Date().toISOString(),character:name,level:character.level,attribution:"manual",logStatus,session,totals:character,lastEvent,guide:build?{name:build.name,author:build.author,link:build.link,...classifyTargets(build,character.level)}:null,buildError});
+ const c=character(active.name);
+ save(snapshotPath,{schema:1,publishedUtc:new Date().toISOString(),character:active.name||"Awaiting character",identityKnown:!!active.name,level:c?.level??null,attribution:active.source,identityNotice,unattributed,logStatus,session:session()||null,totals:c,lastEvent,guide:build?{name:build.name,author:build.author,link:build.link,...classifyTargets(build,c?.level)}:null,buildError});
 }
-function apply(ev){if(!ev)return;
- if(ev.type==="level"){if(character.level===ev.level)return;character.level=ev.level;session.levels++}
- if(ev.type==="death"){character.deaths++;session.deaths++}
- if(ev.type==="zone"){character.zones++;session.zones++;character.lastZone=ev.zone;session.zone=ev.zone}
+function refreshConfig(){
+ const next=readConfig(),stamp=JSON.stringify(next);
+ if(stamp===configStamp)return;
+ if(next.logPath!==logPath){console.warn("Log path changed; restart collector to use the new path");return}
+ cfg=next;configStamp=stamp;
+ if(validName(cfg.activeCharacter))select(identityTransition(active,{type:"manual",name:cfg.activeCharacter}),"Confirmed in Windows setup");
+ else select({name:null,source:"awaiting"},"Select a saved character in setup");
+}
+function applyLine(line){
+ const event=detectIdentity(line,Object.keys(cfg.characters||{}));
+ const next=identityTransition(active,event,cfg.autoDetect!==false);
+ if(next.name!==active.name||next.source!==active.source)select(next,event?.type==="boundary"?"Login/disconnect detected — awaiting identity":"Detected from named level-up");
+ if(!active.name){if(parseLine(line,"")?.type==="zone")unattributed++;return}
+ const ev=parseLine(line,active.name);if(!ev)return;
+ const c=character(active.name),s=session();
+ if(ev.type==="level"){if(c.level===ev.level)return;c.level=ev.level;s.levels++}
+ if(ev.type==="death"){c.deaths++;s.deaths++}
+ if(ev.type==="zone"){c.zones++;s.zones++;c.lastZone=ev.zone;s.zone=ev.zone}
  lastEvent={...ev,at:new Date().toISOString()};save(statePath,state);
 }
 function poll(){
  let fd;
  try{
-  fd=fs.openSync(cfg.logPath,"r");const st=fs.fstatSync(fd),key=String(st.dev)+":"+String(st.ino);
-  if(cursor===null||identity!==key||st.size<cursor){cursor=st.size;identity=key;decoder=new StringDecoder("utf8");pending="";logStatus="watching";return}
+  fd=fs.openSync(logPath,"r");const st=fs.fstatSync(fd),key=String(st.dev)+":"+String(st.ino);
+  if(cursor===null||fileIdentity!==key||st.size<cursor){
+   if(cursor!==null)select({name:null,source:"awaiting"},"Log replaced or truncated — awaiting identity");
+   cursor=st.size;fileIdentity=key;decoder=new StringDecoder("utf8");pending="";logStatus="watching";return
+  }
   const size=Math.min(st.size-cursor,262144);
   if(size>0){const buf=Buffer.alloc(size),n=fs.readSync(fd,buf,0,size,cursor);cursor+=n;
    const lines=(pending+decoder.write(buf.subarray(0,n))).split(/\r?\n/);pending=lines.pop();if(pending.length>65536)pending="";
-   for(const line of lines)apply(parseLine(line,name));
+   for(const line of lines)applyLine(line);
   }
   logStatus="watching";
- }catch(e){logStatus="log unavailable: "+(e.code||e.message)}
+ }catch(e){logStatus="log unavailable: "+(e.code||e.message);if(active.name&&cursor!==null)select({name:null,source:"awaiting"},"Log unavailable — awaiting identity")}
  finally{if(fd!==undefined)fs.closeSync(fd)}
 }
-function tick(){try{poll();publish()}catch(e){console.error(e.message)}}
-console.log("Tracking "+name+" (manually selected). Snapshot: "+snapshotPath);
+function tick(){try{refreshConfig();poll();publish()}catch(e){console.error(e.message)}}
+console.log("Tracking registered characters. Snapshot: "+snapshotPath);
 tick();setInterval(tick,2000);

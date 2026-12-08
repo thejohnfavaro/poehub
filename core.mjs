@@ -50,3 +50,22 @@ export function classifyTargets(build,level){
  out.upcoming.sort((a,b)=>a.from-b.from);
  return out;
 }
+
+/* Character identity is restricted to explicitly registered names. Never infer
+   ownership from public chat, death announcements, or an area name. */
+export function detectIdentity(line, names) {
+ const m=line.match(/\[(?:INFO|DEBUG) Client \d+\]\s*:\s*(.*)$/i);
+ if(!m)return null;
+ const s=m[1].trim();
+ if(/^(?:Connecting to login server\b|Abnormal disconnect\b|Disconnected from server\b|Logout\b)/i.test(s))return {type:"boundary"};
+ const level=s.match(/^([A-Za-z0-9_]+)(?: \(([^)]+)\))? is now level (\d{1,3})(?: \(([^)]+)\))?[.!]?$/i);
+ if(level&&names.includes(level[1])&&+level[3]>=1&&+level[3]<=100)return {type:"identified",name:level[1],level:+level[3]};
+ return null;
+}
+export function identityTransition(current,event,auto=true){
+ if(!event)return current;
+ if(event.type==="manual")return {name:event.name,source:"manual"};
+ if(event.type==="boundary")return {name:null,source:"awaiting"};
+ if(event.type==="identified"&&auto)return {name:event.name,source:"level-event"};
+ return current;
+}

@@ -7,10 +7,10 @@ for(const b of document.querySelectorAll("[data-mode]"))b.onclick=()=>{mode=b.da
 function render(){
  const s=snapshot;if(!s)return;
  $("name").textContent=s.character;$("level").textContent=s.level==null?"Level unknown":"Level "+s.level;
- $("deaths").textContent=s.session.deaths;$("zones").textContent=s.session.zones;$("levels").textContent=s.session.levels;$("zone").textContent=s.session.zone||"Not observed this session";
- $("total").textContent="Captured lifetime: "+s.totals.deaths+" deaths · "+s.totals.zones+" zone visits";
+ $("deaths").textContent=s.session?.deaths??"—";$("zones").textContent=s.session?.zones??"—";$("levels").textContent=s.session?.levels??"—";$("zone").textContent=s.session?.zone||(s.identityKnown===false?"Identity pending — tracking paused":"Not observed this session");
+ $("total").textContent=s.totals?"Captured lifetime: "+s.totals.deaths+" deaths · "+s.totals.zones+" zone visits":"Confirm character in Windows setup · "+(s.unattributed||0)+" unattributed zone visits";
  $("guide").textContent=s.guide?.name||"BUILD GUIDANCE";
- $("notice").textContent=notice||s.buildError||(!s.guide?"No build assigned — statistics remain active.":"Guide targets · not verified equipment or allocations");
+ $("notice").textContent=notice||s.buildError||(s.identityKnown===false?"Awaiting character identity":null)||(!s.guide?"No build assigned — statistics remain active.":"Guide targets · not verified equipment or allocations");
  const root=$("targets");root.replaceChildren();
  if(!s.guide)return;
  for(const [key,title] of [["current","Current level targets"],["upcoming","Upcoming milestones"],["untimed","Guide targets without level timing"]]){
@@ -19,12 +19,12 @@ function render(){
   for(const t of list){const id=JSON.stringify([s.character,s.guide.name,t.key,t.detail]);const row=document.createElement("div");row.className="target"+(reviewed[id]?" reviewed":"");const text=document.createElement("div"),name=document.createElement("strong"),desc=document.createElement("p");name.textContent=t.category+" · "+t.title;desc.textContent=(t.from===null?"No level specified":"Level "+t.from+(t.to!==t.from?"–"+t.to:""))+(t.detail?" · "+t.detail:"");text.append(name,desc);const button=document.createElement("button");button.textContent=reviewed[id]?"Undo":"Reviewed";button.onclick=()=>{if(reviewed[id])delete reviewed[id];else reviewed[id]=true;try{localStorage.setItem("poehub.reviewed",JSON.stringify(reviewed))}catch{}render()};row.append(text,button);root.append(row)}
  }
 }
-function updateClock(){if(!snapshot)return;const end=Math.min(Date.now(),Date.parse(snapshot.publishedUtc)+5000);const n=Math.max(0,Math.floor((end-Date.parse(snapshot.session.startedUtc))/1000));$("time").textContent=[Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(x=>String(x).padStart(2,"0")).join(":")}
-function receive(raw){try{if(typeof raw!=="string"||raw.length>4*1024*1024)throw Error("Invalid snapshot");const s=JSON.parse(raw);if(s.schema!==1||!s.character||!s.session||!s.totals)throw Error("Invalid schema");
+function updateClock(){if(!snapshot)return;if(!snapshot.session){$("time").textContent="—";return}const end=Math.min(Date.now(),Date.parse(snapshot.publishedUtc)+5000);const n=Math.max(0,Math.floor((end-Date.parse(snapshot.session.startedUtc))/1000));$("time").textContent=[Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(x=>String(x).padStart(2,"0")).join(":")}
+function receive(raw){try{if(typeof raw!=="string"||raw.length>4*1024*1024)throw Error("Invalid snapshot");const s=JSON.parse(raw);if(s.schema!==1||!s.character||(s.identityKnown!==false&&(!s.session||!s.totals)))throw Error("Invalid schema");
  const old=snapshot;lastSignal=Date.now();
- if(old&&old.character!==s.character)notice="";
+ if(old&&old.character!==s.character)notice=s.identityNotice||"";
  if(old&&old.character===s.character&&s.lastEvent?.type==="level"&&old.lastEvent?.at!==s.lastEvent.at&&s.guide){notice="Level "+s.level+" reached — review current build targets";}
- snapshot=s;render();updateClock();$("status").textContent=s.logStatus+" · manually selected character";
+ snapshot=s;render();updateClock();$("status").textContent=s.logStatus+" · "+(s.attribution==="level-event"?"auto-detected from level-up":s.attribution==="awaiting"?"identity pending — open Setup":"manually confirmed");
  }catch(e){$("status").textContent="Snapshot error: "+e.message}}
 function start(){const p=window.plugins?.Filesystemprovider;if(!p?.fileChanged||!p?.watchPath)return;
  try{if(!connected){p.fileChanged.connect((path,content)=>{if(String(path).toLowerCase().replace(/\\/g,"/").endsWith("/poehub/snapshot.json"))receive(content)});connected=true}

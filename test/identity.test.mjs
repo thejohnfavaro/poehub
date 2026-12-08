@@ -1,0 +1,6 @@
+import test from "node:test";import assert from "node:assert/strict";import {detectIdentity,identityTransition} from "../core.mjs";
+const log=s=>"2026/12/08 12:00:00 123 [INFO Client 456] : "+s;
+const names=["Hero","Alt"];
+test("only registered level-up identities, not chat or death",()=>{assert.deepEqual(detectIdentity(log("Alt (Witch) is now level 30"),names),{type:"identified",name:"Alt",level:30});for(const s of ["Other is now level 90","Alt has been slain.","#Alt: Alt is now level 30","You have entered Town."])assert.equal(detectIdentity(log(s),names),null)});
+test("boundaries invalidate attribution until evidence or manual confirmation",()=>{let a={name:"Hero",source:"manual"};a=identityTransition(a,detectIdentity(log("Connecting to login server at example"),names));assert.deepEqual(a,{name:null,source:"awaiting"});assert.equal(identityTransition(a,null).name,null);a=identityTransition(a,detectIdentity(log("Alt is now level 30"),names));assert.deepEqual(a,{name:"Alt",source:"level-event"});assert.equal(identityTransition(a,{type:"manual",name:"Hero"}).name,"Hero")});
+test("auto disabled does not switch on level event",()=>{const a={name:"Hero",source:"manual"};assert.equal(identityTransition(a,detectIdentity(log("Alt is now level 30"),names),false),a);assert.equal(identityTransition(a,{type:"boundary"},false).name,null)});

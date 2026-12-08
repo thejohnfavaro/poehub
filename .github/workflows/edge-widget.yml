@@ -1,0 +1,22 @@
+name: Edge widget
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test
+      - run: npm install -g icuewidget-cli
+      - run: icuewidget validate widget
+      - run: icuewidget package widget -o PoEHub.icuewidget
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PoEHub-Edge-0.1.0
+          path: PoEHub.icuewidget
+          if-no-files-found: error

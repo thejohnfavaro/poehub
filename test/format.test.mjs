@@ -1,0 +1,7 @@
+import test from "node:test";import assert from "node:assert/strict";import {createRequire} from "node:module";
+const require=createRequire(import.meta.url);const {targetView,timing,statusView}=require("../widget/format.js");
+const target=(category,id,title,other={})=>({category,key:JSON.stringify([category,id,"",null,null]),title,...other});
+test("opaque passive identifiers are not presented as names",()=>{const v=targetView(target("Passive","12345","12345 (set 1)"));assert.equal(v.title,"Unnamed passive node");assert.equal(v.raw,"12345");assert.equal(v.opaque,true)});
+test("actual names supplied by guide take precedence",()=>{assert.equal(targetView(target("Passive","12345","12345",{displayName:"Lightning Damage"})).title,"Lightning Damage")});
+test("equipment and gem labels readable",()=>{assert.equal(targetView(target("Gear","BodyArmour","BodyArmour · Example Unique")).title,"Body armour · Example Unique");assert.equal(targetView(target("Skill","SkillGemFireball","Fireball")).title,"Fireball");const t=target("Support","SupportGemArcaneTempo","Arcane Tempo");t.key=JSON.stringify(["Support","SupportGemArcaneTempo","SkillGemFireball"]);assert.equal(targetView(t).detail,"Link to Fireball")});
+test("timing and status do not infer progress",()=>{assert.equal(timing({from:25,to:30},24),"At level 25 · 1 level away");assert.equal(timing({from:null},25),"No level specified");assert.match(statusView({identityKnown:false}).status,/paused/);assert.equal(statusView({logStatus:"watching",attribution:"manual"}).status,"Tracking game log")});

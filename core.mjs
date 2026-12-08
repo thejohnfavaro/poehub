@@ -24,7 +24,7 @@ export function normalizeBuild(b){
  const targets=[];
  function add(category,id,x,title,parent="",rangeOverride=null){
    const [from,to]=rangeOverride||interval(x.level_interval);
-   targets.push({key:JSON.stringify([category,id,parent,from,to,x.weapon_set??0,x.slot_x??0,x.slot_y??0]),category,title,detail:plain(x.additional_text),from,to});
+   targets.push({key:JSON.stringify([category,id,parent,from,to,x.weapon_set??0,x.slot_x??0,x.slot_y??0]),category,title,displayName:typeof x.display_name==="string"?x.display_name:typeof x.name==="string"?x.name:undefined,uniqueName:typeof x.unique_name==="string"?x.unique_name:undefined,detail:plain(x.additional_text),from,to});
  }
  for(const p of b.passives||[]){const x=obj(p);if(x.id)add("Passive",x.id,x,label(x.id)+(x.weapon_set?" (set "+x.weapon_set+")":""))}
  for(const p of b.skills||[]){const x=obj(p);if(!x.id)continue;

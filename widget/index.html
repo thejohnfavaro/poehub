@@ -7,4 +7,25 @@
 <link rel="icon" type="image/svg+xml" href="icon.svg" />
 <link rel="stylesheet" href="style.css" />
 </head>
-<body><div class="topbar" role="banner"><div><small>POEHUB / CHARACTER</small><h1 id="name">Awaiting data</h1><span id="level">—</span></div><nav><button data-mode="stats">Statistics</button><button data-mode="build">Build</button><button data-mode="both">Combined</button></nav></div><main><section id="stats"><h2>SESSION STATISTICS</h2><div class="metrics"><div><small>COLLECTOR TIME</small><b id="time">—</b></div><div><small>DEATHS</small><b id="deaths">—</b></div><div><small>ZONE VISITS</small><b id="zones">—</b></div><div><small>LEVEL CHANGES</small><b id="levels">—</b></div></div><div class="zone"><small>CURRENT / LAST OBSERVED ZONE</small><h2 id="zone">—</h2></div><div id="total"></div></section><section id="build"><h2 id="guide">BUILD GUIDANCE</h2><div id="notice" role="status"></div><div id="targets"></div></section></main><footer id="status">Waiting for PoEHub collector</footer><script src="widget.js"></script></body></html>
+<body>
+<div class="topbar" role="banner">
+ <div class="identity"><div class="character-line"><h1 id="name">Awaiting data</h1><span id="level">—</span></div><small id="identity">Waiting for collector</small></div>
+ <nav aria-label="Dashboard layout"><button data-mode="stats">Stats</button><button data-mode="build">Build</button><button data-mode="both">Both</button></nav>
+</div>
+<main>
+ <section id="stats"><div class="panel-title"><h2>Character stats</h2><span class="subtle">This tracking session</span></div>
+ <div class="metrics"><div><small>Time tracked</small><b id="time">—</b></div><div><small>Deaths</small><b id="deaths">—</b></div><div><small>Area entries</small><b id="zones">—</b></div><div><small>Level changes</small><b id="levels">—</b></div></div>
+ <div class="zone"><small>Last area entered</small><h2 id="zone">—</h2></div>
+ <div class="lifetime"><span>All recorded sessions</span><strong id="total">—</strong></div>
+ </section>
+ <section id="build"><div class="panel-title"><h2 id="guide">Build guide</h2><span class="subtle" id="nextMilestone"></span></div>
+ <div id="notice" role="status"></div>
+ <nav class="filters" aria-label="Build targets"><button data-filter="current">Now <span id="count-current"></span></button><button data-filter="upcoming">Next <span id="count-upcoming"></span></button><button data-filter="untimed">Other <span id="count-untimed"></span></button><button data-filter="reviewed">Reviewed <span id="count-reviewed"></span></button></nav>
+ <div id="targets" class="targets"></div>
+ <div class="build-note">Guide recommendations · Reviewed does not mean equipped or allocated.</div>
+ </section>
+</main>
+<footer id="status">Waiting for PoEHub collector</footer>
+<script src="format.js"></script>
+<script src="widget.js"></script>
+</body></html>

@@ -1,4 +1,4 @@
-# PoEHub — 0.1.5
+# PoEHub — 0.1.6
 
 Local-first Path of Exile 2 statistics and optional build guidance for CORSAIR XENEON EDGE. Independent from Arcane Vault.
 
@@ -20,3 +20,6 @@ Data is stored in %LOCALAPPDATA%/PoEHub. snapshot.json is read-only to the widge
 Configuration saves retain the previous valid configuration in config.json.bak. Tests: `node --test` and `powershell -NoProfile -File test/setup-save.ps1`. References: https://www.pathofexile.com/developer/docs/game and https://docs.elgato.com/icue/widgets/.
 
 Permanent releases: https://github.com/thejohnfavaro/poehub/releases
+
+### Widget readability
+Now, Next, Other and Reviewed tabs separate current, future, untimed and manually reviewed guide targets. Equipment, skill gems, support gems and passive nodes are grouped. Unnamed numeric passive nodes are collapsed rather than assigned invented names; technical identifiers remain available on expansion. Reviewed is not verified ownership. Area entries count observed transitions, not map completions. Time tracked is elapsed time since the current character was selected, not active gameplay time.

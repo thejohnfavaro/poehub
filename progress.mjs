@@ -1,12 +1,12 @@
 // Local event interpretation. Generation is not proof of map entry or completion.
 export function parseProgress(line,names=[]){
- const m=line.match(/\[(?:INFO|DEBUG) Client \d+\]\s*:\s*(.*)$/i);
+ const m=line.match(/\[(?:INFO|DEBUG) Client \d+\]\s*:?\s*(.*)$/i);
  if(!m)return null;
  const s=m[1].trim();
  const reward=s.match(/^([A-Za-z0-9_]+) has received (.+?)[.!]?$/i);
  if(reward&&names.includes(reward[1])&&/(?:resistan|spirit|maximum (?:life|mana)|passive (?:skill )?point|weapon set|book of speciali[sz]ation|attribute)/i.test(reward[2]))
    return {type:"reward",name:reward[1],text:reward[2].slice(0,250)};
- const gen=s.match(/^Generating level (\d{1,3}) area "([^"]+)"(?:.*?seed\s+(\d+))?/i);
+ const gen=s.match(/^Generating level (\d{1,3}) area "([^"]+)"(?:\s+with seed\s+(\d+))?/i);
  if(gen&&+gen[1]>=1&&+gen[1]<=100)return {type:"generation",level:+gen[1],id:gen[2],seed:gen[3]||null};
  return null;
 }

@@ -1,4 +1,4 @@
-# PoEHub — 0.2.1
+# PoEHub — 0.2.2
 
 Local-first Path of Exile 2 statistics and optional build guidance for CORSAIR XENEON EDGE. Independent from Arcane Vault.
 
@@ -29,3 +29,6 @@ Run Tools-PoEHub.cmd (or Tools & Notes in setup). Refresh passive names download
 
 ### Windows snapshot sharing
 The collector prefers atomic replacement, but if iCUE or another reader temporarily prevents renaming snapshot.json, it may update the derived snapshot in place. The widget keeps its last valid snapshot during incomplete reads. If both writes are blocked, the collector keeps tracking and retries on the next heartbeat. Persistent state is written atomically and retried separately. If the warning persists, close duplicate collectors and restart one instance. Never delete state.json to fix a snapshot lock.
+
+### Area tracking
+Recognizes named `[SCENE] Set Source [Area]` events in addition to `You have entered` messages, coalesces matching pairs, and recognizes colon-free area-generation debug records. Generation is shown separately and never counts as confirmed entry. Diagnostics includes counts of each area signal, duplicates and unattributed entries. Previous-session area is labeled explicitly; no historical entries are added to live counts. English log variants only; actual local logs still need validation.

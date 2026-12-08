@@ -5,6 +5,7 @@ import {StringDecoder} from "node:string_decoder";
 import {parseLine,normalizeBuild,classifyTargets,detectIdentity,identityTransition} from "./core.mjs";
 import {parseProgress,recordActivity,summarize,enrichBuild} from "./progress.mjs";
 import {writeJson,createStateFlusher,isSharingError} from "./storage.mjs";
+import {createAreaTracker,logTime} from "./areas.mjs";
 const home=path.join(process.env.LOCALAPPDATA||path.join(os.homedir(),".local","share"),"PoEHub");
 fs.mkdirSync(home,{recursive:true});
 const configPath=path.join(home,"config.json"),statePath=path.join(home,"state.json"),snapshotPath=path.join(home,"snapshot.json");
@@ -20,6 +21,8 @@ let state=fs.existsSync(statePath)?JSON.parse(fs.readFileSync(statePath,"utf8"))
 let active={name:cfg.activeCharacter,source:"manual"},build=null,buildError=null,treeIndex=null,history=null,notes=null,extraStamp="";
 let cursor=null,fileIdentity=null,decoder=new StringDecoder("utf8"),pending="",lastEvent=null,logStatus="waiting",unattributed=0,identityNotice="";
 const sessions=new Map();
+const areaTracker=createAreaTracker();
+const areaDiagnostics={scene:0,message:0,generation:0,duplicates:0,unattributed:0};
 function emptySession(){return {startedUtc:new Date().toISOString(),deaths:0,zones:0,levels:0,zone:null}}
 function character(name){
  if(!name)return null;
@@ -37,7 +40,7 @@ function loadBuild(){
  if(profile?.guidance===true&&profile.buildFile){try{build=enrichBuild(normalizeBuild(JSON.parse(fs.readFileSync(profile.buildFile,"utf8").replace(/^\uFEFF/,""))),treeIndex)}catch(e){buildError=e.message}}
 }
 function select(next,reason){
- if(active.name!==next.name){if(next.name){sessions.set(next.name,emptySession());character(next.name)}lastEvent=null;identityNotice=reason;}
+ if(active.name!==next.name){areaTracker.reset();if(next.name){sessions.set(next.name,emptySession());character(next.name)}lastEvent=null;identityNotice=reason;}
  active=next;loadBuild();
 }
 sessions.set(active.name,emptySession());character(active.name);loadBuild();
@@ -47,7 +50,7 @@ function flushState(){try{stateFlusher.flush(state);stateWarnAt=0}catch(e){if(!s
 function tryPublish(){try{publish();if(snapshotWarnAt)console.log("Edge snapshot publishing recovered.");snapshotWarnAt=0}catch(e){if(!snapshotWarnAt||Date.now()-snapshotWarnAt>30000){console.warn(isSharingError(e)?"Edge snapshot temporarily locked; collecting continues, will retry. Close duplicate PoEHub collectors if this persists.":"Edge snapshot update failed: "+e.message);snapshotWarnAt=Date.now()}}}
 function publish(){
  const c=character(active.name);
- writeJson(snapshotPath,{schema:1,publishedUtc:new Date().toISOString(),character:active.name||"Awaiting character",identityKnown:!!active.name,level:c?.level??null,progress:summarize(c),historical:active.name&&history?.profiles&&Object.hasOwn(history.profiles,active.name)?{...history.profiles[active.name],earliest:history.earliest,latest:history.latest}:null,notes:active.name&&notes&&Object.hasOwn(notes,active.name)?notes[active.name]:null,treeAvailable:!!treeIndex,attribution:active.source,identityNotice,unattributed,logStatus,session:session()||null,totals:c,lastEvent,guide:build?{name:build.name,author:build.author,link:build.link,...classifyTargets(build,c?.level)}:null,buildError},{allowInPlace:true});
+ writeJson(snapshotPath,{schema:1,publishedUtc:new Date().toISOString(),character:active.name||"Awaiting character",identityKnown:!!active.name,level:c?.level??null,progress:summarize(c),historical:active.name&&history?.profiles&&Object.hasOwn(history.profiles,active.name)?{...history.profiles[active.name],earliest:history.earliest,latest:history.latest}:null,notes:active.name&&notes&&Object.hasOwn(notes,active.name)?notes[active.name]:null,treeAvailable:!!treeIndex,areaDiagnostics,attribution:active.source,identityNotice,unattributed,logStatus,session:session()||null,totals:c,lastEvent,guide:build?{name:build.name,author:build.author,link:build.link,...classifyTargets(build,c?.level)}:null,buildError},{allowInPlace:true});
 }
 function refreshConfig(){
  const next=readConfig(),stamp=JSON.stringify(next);
@@ -62,9 +65,13 @@ function applyLine(line){
  const event=extra?.type==="reward"?{type:"identified",name:extra.name}:detectIdentity(line,names);
  const next=identityTransition(active,event,cfg.autoDetect!==false);
  if(next.name!==active.name||next.source!==active.source)select(next,event?.type==="boundary"?"Login/disconnect detected — awaiting identity":"Detected from named level-up");
- if(!active.name){if(parseLine(line,"")?.type==="zone")unattributed++;return}
+ const ev=parseLine(line,active.name||"");
+ if(extra?.type==="generation")areaDiagnostics.generation++;
+ if(ev?.type==="scene-reset"){areaTracker.reset();return}
+ if(ev?.type==="zone"){areaDiagnostics[ev.source==="scene"?"scene":"message"]++;if(!areaTracker.accept(ev,logTime(line))){areaDiagnostics.duplicates++;return}}
+ if(!active.name){if(ev?.type==="zone"){unattributed++;areaDiagnostics.unattributed++}return}
  if(extra&&(extra.type==="generation"||extra.name===active.name)){recordActivity(character(active.name),extra,new Date().toISOString());stateFlusher.mark();return}
- const ev=parseLine(line,active.name);if(!ev)return;
+ if(!ev)return;
  const c=character(active.name),s=session();
  if(ev.type==="level"){if(c.level===ev.level)return;c.level=ev.level;s.levels++}
  if(ev.type==="death"){c.deaths++;s.deaths++}

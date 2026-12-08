@@ -58,7 +58,8 @@ function render(){
  $("name").textContent=s.character;$("level").textContent=s.level==null?"Level unknown":"Lv "+s.level;
  const st=fmt.statusView(s);$("identity").textContent=st.identity;
  $("deaths").textContent=s.session?.deaths??"—";$("zones").textContent=s.session?.zones??"—";$("levels").textContent=s.session?.levels??"—";
- $("zone").textContent=s.session?.zone||(s.identityKnown===false?"Tracking paused":"Not recorded yet");
+ $("zone").textContent=s.session?.zone||(s.identityKnown===false?"Tracking paused":s.totals?.lastZone?s.totals.lastZone+" (previous session)":"Waiting for an area transition");
+ $("areaContext").textContent=s.identityKnown===false?"Confirm your character in Windows setup.":s.progress?.latestGeneration?"Last generated area · Lv "+s.progress.latestGeneration.level+" · "+s.progress.latestGeneration.id:"";
  $("total").textContent=s.totals?s.totals.deaths+" deaths · "+s.totals.zones+" area entries":(s.unattributed||0)+" unassigned area entries";
  renderBuild(s);renderProgress(s);
 }

@@ -17,6 +17,6 @@ try{
   const report=historicalScan(raw.split(/\r?\n/),Object.keys(cfg.characters||{}),detectIdentity,parseLine);write("history.json",report);console.log("Scanned recent log (up to 32 MB): "+report.matched+" named events. Historical records are separate from live totals.");
  }else if(command==="diagnostics"){
   const cfg=read("config.json");let s=null;try{s=read("snapshot.json")}catch{}
-  console.log(JSON.stringify({logExists:fs.existsSync(cfg.logPath),registeredCharacters:Object.keys(cfg.characters||{}).length,snapshotAgeSeconds:s?Math.round((Date.now()-Date.parse(s.publishedUtc))/1000):null,status:s?.logStatus||"No snapshot",attribution:s?.attribution||null,level:s?.level??null,treeAvailable:!!s?.treeAvailable,recentEvents:s?.progress?.recent?.map(e=>({type:e.type,at:e.at}))||[]},null,2));
+  console.log(JSON.stringify({logExists:fs.existsSync(cfg.logPath),registeredCharacters:Object.keys(cfg.characters||{}).length,snapshotAgeSeconds:s?Math.round((Date.now()-Date.parse(s.publishedUtc))/1000):null,status:s?.logStatus||"No snapshot",attribution:s?.attribution||null,level:s?.level??null,treeAvailable:!!s?.treeAvailable,areaDiagnostics:s?.areaDiagnostics||null,lastArea:s?.session?.zone||null,lastGeneratedArea:s?.progress?.latestGeneration||null,recentEvents:s?.progress?.recent?.map(e=>({type:e.type,at:e.at}))||[]},null,2));
  }else throw Error("Use tree, history or diagnostics");
 }catch(e){console.error(e.message);process.exitCode=1}

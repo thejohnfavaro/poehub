@@ -1,4 +1,6 @@
+import {parseScene} from "./areas.mjs";
 export function parseLine(line, name) {
+  const scene=parseScene(line);if(scene)return scene;
   const m = line.match(/\[(?:INFO|DEBUG) Client \d+\]\s*:\s*(.*)$/i);
   if (!m) return null;
   const s = m[1].trim();
@@ -6,7 +8,7 @@ export function parseLine(line, name) {
   if (level && level[1] === name && +level[2]>=1 && +level[2]<=100) return {type:"level",level:+level[2]};
   const death = s.match(/^(.+?) has been slain[.!]?$/i);
   if (death && death[1] === name) return {type:"death"};
-  const zone = s.match(/^You have entered (.+?)[.!]?$/i);
+  const zone = s.match(/^You have entered\s+(.+?)[.!]?$/i);
   if (zone) return {type:"zone",zone:zone[1]};
   return null;
 }

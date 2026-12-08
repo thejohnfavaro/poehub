@@ -3,7 +3,7 @@
   "id": "com.poehub.edge",
   "name": "PoEHub",
   "description": "PoE2 statistics and optional build guidance",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "preview_icon": "icon.svg",
   "min_app_version": "5.52",
   "min_framework_version": "1.9.0",

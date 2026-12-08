@@ -1,4 +1,4 @@
-# PoEHub — 0.1.4
+# PoEHub — 0.1.5
 
 Local-first Path of Exile 2 statistics and optional build guidance for CORSAIR XENEON EDGE. Independent from Arcane Vault.
 
@@ -17,6 +17,6 @@ Three layouts: Statistics, Build, Combined. Each character has its own lifetime 
 
 Data is stored in %LOCALAPPDATA%/PoEHub. snapshot.json is read-only to the widget; config.json and state.json belong to the collector. No cloud or telemetry. Run only one collector instance. The widget is source until the official CLI packages it; hardware validation remains outstanding.
 
-Tests: `node --test`. References: https://www.pathofexile.com/developer/docs/game and https://docs.elgato.com/icue/widgets/.
+Configuration saves retain the previous valid configuration in config.json.bak. Tests: `node --test` and `powershell -NoProfile -File test/setup-save.ps1`. References: https://www.pathofexile.com/developer/docs/game and https://docs.elgato.com/icue/widgets/.
 
 Permanent releases: https://github.com/thejohnfavaro/poehub/releases

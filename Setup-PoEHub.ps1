@@ -100,6 +100,24 @@ function Load-Profile {
 $combo.Add_SelectedIndexChanged({Load-Profile})
 $new.Add_Click({$combo.SelectedIndex=-1;$combo.Text='';Load-Profile;$combo.Focus()})
 Load-Profile
+function Write-PoEHubConfig {
+    param([Parameter(Mandatory=$true)][string]$Path,[Parameter(Mandatory=$true)]$Config)
+    $fullPath = [IO.Path]::GetFullPath($Path)
+    $tmp = $fullPath + '.' + [Guid]::NewGuid().ToString('N') + '.tmp'
+    $backup = $fullPath + '.bak'
+    try {
+        $json = $Config | ConvertTo-Json -Depth 12
+        [IO.File]::WriteAllText($tmp,$json,(New-Object System.Text.UTF8Encoding($false)))
+        if ([IO.File]::Exists($fullPath)) {
+            [IO.File]::Replace($tmp,$fullPath,$backup)
+        } else {
+            [IO.File]::Move($tmp,$fullPath)
+        }
+    } finally {
+        if ([IO.File]::Exists($tmp)) { [IO.File]::Delete($tmp) }
+    }
+}
+
 function Save-Profile {
     $name=$combo.Text.Trim()
     if(!$name){Alert 'Enter the exact character name.';return $false}
@@ -119,9 +137,7 @@ function Save-Profile {
     }
     $profiles[$name]=@{level=$n;guidance=$guidance.Checked;buildFile=$build.Text.Trim()}
     $config=@{logPath=$log.Text.Trim();activeCharacter=$name;characters=$profiles;autoDetect=$auto.Checked;confirmedUtc=[DateTime]::UtcNow.ToString('o')}
-    $tmp=$configPath+'.setup.tmp'
-    [IO.File]::WriteAllText($tmp,($config | ConvertTo-Json -Depth 12), (New-Object System.Text.UTF8Encoding($false)))
-    if([IO.File]::Exists($configPath)){[IO.File]::Replace($tmp,$configPath,$null)}else{[IO.File]::Move($tmp,$configPath)}
+    Write-PoEHubConfig -Path $configPath -Config $config
     if(!$combo.Items.Contains($name)){[void]$combo.Items.Add($name)}
     return $true
 }

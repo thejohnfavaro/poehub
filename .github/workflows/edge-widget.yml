@@ -28,6 +28,7 @@ jobs:
           $html = Get-Content widget/index.html -Raw
           $headEnd = $html.IndexOf('</head>')
           if ($headEnd -lt 0) { throw 'Missing closing head' }
+          if ($html.Substring($headEnd + 7) -match '(?i)</?head') { throw 'iCUE head-boundary collision in document body' }
           $xmlText = $html.Substring(0, $headEnd + 7) + '</html>'
           $doc = New-Object System.Xml.XmlDocument
           $doc.XmlResolver = $null
@@ -46,6 +47,6 @@ jobs:
           Copy-Item companion.mjs,core.mjs,Start-PoEHub.cmd,Setup-PoEHub.cmd,Setup-PoEHub.ps1,README.md -Destination widget-dist
       - uses: actions/upload-artifact@v4
         with:
-          name: PoEHub-Edge-0.1.2
+          name: PoEHub-Edge-0.1.3
           path: widget-dist/
           if-no-files-found: error

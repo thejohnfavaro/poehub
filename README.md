@@ -1,4 +1,4 @@
-# PoEHub — 0.1.6
+# PoEHub — 0.2.0
 
 Local-first Path of Exile 2 statistics and optional build guidance for CORSAIR XENEON EDGE. Independent from Arcane Vault.
 
@@ -23,3 +23,6 @@ Permanent releases: https://github.com/thejohnfavaro/poehub/releases
 
 ### Widget readability
 Now, Next, Other and Reviewed tabs separate current, future, untimed and manually reviewed guide targets. Equipment, skill gems, support gems and passive nodes are grouped. Unnamed numeric passive nodes are collapsed rather than assigned invented names; technical identifiers remain available on expansion. Reviewed is not verified ownership. Area entries count observed transitions, not map completions. Time tracked is elapsed time since the current character was selected, not active gameplay time.
+
+## Broad MVP tools
+Run Tools-PoEHub.cmd (or Tools & Notes in setup). Refresh passive names downloads the public GGG tree export to a local cache; the collector picks up the cache automatically. Names missing from the export remain unnamed. Scan log history scans up to the last 32 MB of Client.txt for registered names; it replaces the separate historical report, never adds to live counters or assumes an active character from old logs. Diagnostics emits a local summary of collector and parser status without copying chat. Save an HTTPS guide reference, manually pasted gear text and objectives per character. Mobalytics data still enters via an exported .build; URL references do not scrape guides. The new Progress tab shows recent activity, last generated area level, counts of generation events (not map runs/completions), reward events, historical scan and manual notes. Reward events can identify registered characters, but actual log patterns still require field validation. No live XP, stash, equipment or Atlas completion access. Existing config and state remain compatible.

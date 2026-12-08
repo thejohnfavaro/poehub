@@ -3,6 +3,7 @@ import path from "node:path";
 import os from "node:os";
 import {StringDecoder} from "node:string_decoder";
 import {parseLine,normalizeBuild,classifyTargets,detectIdentity,identityTransition} from "./core.mjs";
+import {parseProgress,recordActivity,summarize,enrichBuild} from "./progress.mjs";
 const home=path.join(process.env.LOCALAPPDATA||path.join(os.homedir(),".local","share"),"PoEHub");
 fs.mkdirSync(home,{recursive:true});
 const configPath=path.join(home,"config.json"),statePath=path.join(home,"state.json"),snapshotPath=path.join(home,"snapshot.json");
@@ -15,7 +16,7 @@ const logPath=cfg.logPath;
 const validName=(n)=>typeof n==="string"&&Object.hasOwn(cfg.characters||{},n);
 if(!validName(cfg.activeCharacter)){console.error("Select a character using Setup-PoEHub.cmd");process.exit(1)}
 let state=fs.existsSync(statePath)?JSON.parse(fs.readFileSync(statePath,"utf8")):{characters:{}};
-let active={name:cfg.activeCharacter,source:"manual"},build=null,buildError=null;
+let active={name:cfg.activeCharacter,source:"manual"},build=null,buildError=null,treeIndex=null,history=null,notes=null,extraStamp="";
 let cursor=null,fileIdentity=null,decoder=new StringDecoder("utf8"),pending="",lastEvent=null,logStatus="waiting",unattributed=0,identityNotice="";
 const sessions=new Map();
 function emptySession(){return {startedUtc:new Date().toISOString(),deaths:0,zones:0,levels:0,zone:null}}
@@ -28,9 +29,11 @@ function character(name){
  return state.characters[name];
 }
 function session(){return active.name?sessions.get(active.name):null}
+function readOptional(file){try{return JSON.parse(fs.readFileSync(path.join(home,file),"utf8").replace(/^\uFEFF/,""))}catch{return null}}
+function refreshExtras(){const stamp=["passive-index.json","history.json","notes.json"].map(p=>{try{return fs.statSync(path.join(home,p)).mtimeMs}catch{return 0}}).join(":");if(stamp===extraStamp)return;extraStamp=stamp;treeIndex=readOptional("passive-index.json")?.nodes||null;history=readOptional("history.json");notes=readOptional("notes.json");loadBuild()}
 function loadBuild(){
  build=null;buildError=null;const profile=cfg.characters?.[active.name];
- if(profile?.guidance===true&&profile.buildFile){try{build=normalizeBuild(JSON.parse(fs.readFileSync(profile.buildFile,"utf8").replace(/^\uFEFF/,"")))}catch(e){buildError=e.message}}
+ if(profile?.guidance===true&&profile.buildFile){try{build=enrichBuild(normalizeBuild(JSON.parse(fs.readFileSync(profile.buildFile,"utf8").replace(/^\uFEFF/,""))),treeIndex)}catch(e){buildError=e.message}}
 }
 function select(next,reason){
  if(active.name!==next.name){if(next.name){sessions.set(next.name,emptySession());character(next.name)}lastEvent=null;identityNotice=reason;}
@@ -40,7 +43,7 @@ sessions.set(active.name,emptySession());character(active.name);loadBuild();
 function save(p,v){const tmp=p+".tmp";fs.writeFileSync(tmp,JSON.stringify(v,null,2));fs.renameSync(tmp,p)}
 function publish(){
  const c=character(active.name);
- save(snapshotPath,{schema:1,publishedUtc:new Date().toISOString(),character:active.name||"Awaiting character",identityKnown:!!active.name,level:c?.level??null,attribution:active.source,identityNotice,unattributed,logStatus,session:session()||null,totals:c,lastEvent,guide:build?{name:build.name,author:build.author,link:build.link,...classifyTargets(build,c?.level)}:null,buildError});
+ save(snapshotPath,{schema:1,publishedUtc:new Date().toISOString(),character:active.name||"Awaiting character",identityKnown:!!active.name,level:c?.level??null,progress:summarize(c),historical:active.name&&history?.profiles&&Object.hasOwn(history.profiles,active.name)?{...history.profiles[active.name],earliest:history.earliest,latest:history.latest}:null,notes:active.name&&notes&&Object.hasOwn(notes,active.name)?notes[active.name]:null,treeAvailable:!!treeIndex,attribution:active.source,identityNotice,unattributed,logStatus,session:session()||null,totals:c,lastEvent,guide:build?{name:build.name,author:build.author,link:build.link,...classifyTargets(build,c?.level)}:null,buildError});
 }
 function refreshConfig(){
  const next=readConfig(),stamp=JSON.stringify(next);
@@ -51,16 +54,18 @@ function refreshConfig(){
  else select({name:null,source:"awaiting"},"Select a saved character in setup");
 }
 function applyLine(line){
- const event=detectIdentity(line,Object.keys(cfg.characters||{}));
+ const names=Object.keys(cfg.characters||{});const extra=parseProgress(line,names);
+ const event=extra?.type==="reward"?{type:"identified",name:extra.name}:detectIdentity(line,names);
  const next=identityTransition(active,event,cfg.autoDetect!==false);
  if(next.name!==active.name||next.source!==active.source)select(next,event?.type==="boundary"?"Login/disconnect detected — awaiting identity":"Detected from named level-up");
  if(!active.name){if(parseLine(line,"")?.type==="zone")unattributed++;return}
+ if(extra&&(extra.type==="generation"||extra.name===active.name)){recordActivity(character(active.name),extra,new Date().toISOString());save(statePath,state);return}
  const ev=parseLine(line,active.name);if(!ev)return;
  const c=character(active.name),s=session();
  if(ev.type==="level"){if(c.level===ev.level)return;c.level=ev.level;s.levels++}
  if(ev.type==="death"){c.deaths++;s.deaths++}
  if(ev.type==="zone"){c.zones++;s.zones++;c.lastZone=ev.zone;s.zone=ev.zone}
- lastEvent={...ev,at:new Date().toISOString()};save(statePath,state);
+ lastEvent={...ev,at:new Date().toISOString()};recordActivity(c,ev,lastEvent.at);save(statePath,state);
 }
 function poll(){
  let fd;
@@ -79,6 +84,6 @@ function poll(){
  }catch(e){logStatus="log unavailable: "+(e.code||e.message);if(active.name&&cursor!==null)select({name:null,source:"awaiting"},"Log unavailable — awaiting identity")}
  finally{if(fd!==undefined)fs.closeSync(fd)}
 }
-function tick(){try{refreshConfig();poll();publish()}catch(e){console.error(e.message)}}
+function tick(){try{refreshConfig();refreshExtras();poll();publish()}catch(e){console.error(e.message)}}
 console.log("Tracking registered characters. Snapshot: "+snapshotPath);
 tick();setInterval(tick,2000);

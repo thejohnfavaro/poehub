@@ -10,7 +10,7 @@
 <body>
 <div class="topbar" role="banner">
  <div class="identity"><div class="character-line"><h1 id="name">Awaiting data</h1><span id="level">—</span></div><small id="identity">Waiting for collector</small></div>
- <nav aria-label="Dashboard layout"><button data-mode="stats">Stats</button><button data-mode="build">Build</button><button data-mode="both">Both</button></nav>
+ <nav aria-label="Dashboard layout"><button data-mode="stats">Stats</button><button data-mode="build">Build</button><button data-mode="both">Both</button><button data-mode="progress">Progress</button></nav>
 </div>
 <main>
  <section id="stats"><div class="panel-title"><h2>Character stats</h2><span class="subtle">This tracking session</span></div>
@@ -24,6 +24,7 @@
  <div id="targets" class="targets"></div>
  <div class="build-note">Guide recommendations · Reviewed does not mean equipped or allocated.</div>
  </section>
+ <section id="progress" hidden><div class="panel-title"><h2>Progression &amp; activity</h2><span class="subtle">Observed / manual</span></div><div id="progressBody"></div></section>
 </main>
 <footer id="status">Waiting for PoEHub collector</footer>
 <script src="format.js"></script>

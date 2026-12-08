@@ -16,12 +16,16 @@ jobs:
       - run: node --test
       - run: node --check widget/widget.js
       - run: node --check widget/format.js
+      - run: node --check companion.mjs
+      - run: node --check tools.mjs
       - name: Check Windows setup script syntax
         shell: powershell
         run: |
           $tokens = $null
           $errors = $null
           [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'Setup-PoEHub.ps1'), [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) { throw ($errors | Out-String) }
+          [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'Tools-PoEHub.ps1'), [ref]$tokens, [ref]$errors) | Out-Null
           if ($errors.Count -gt 0) { throw ($errors | Out-String) }
       - name: Test Windows configuration save and replacement
         shell: powershell
@@ -48,10 +52,10 @@ jobs:
           if ($packages.Count -ne 1) { throw "Expected exactly one iCUE package, found $($packages.Count)" }
           New-Item -ItemType Directory -Force -Path widget-dist | Out-Null
           Copy-Item $packages[0].FullName -Destination 'widget-dist/PoEHub.icuewidget'
-          Copy-Item companion.mjs,core.mjs,Start-PoEHub.cmd,Setup-PoEHub.cmd,Setup-PoEHub.ps1,README.md -Destination widget-dist
+          Copy-Item companion.mjs,core.mjs,progress.mjs,tools.mjs,Tools-PoEHub.cmd,Tools-PoEHub.ps1,Start-PoEHub.cmd,Setup-PoEHub.cmd,Setup-PoEHub.ps1,README.md -Destination widget-dist
       - uses: actions/upload-artifact@v4
         with:
-          name: PoEHub-Edge-0.1.6
+          name: PoEHub-Edge-0.2.0
           path: widget-dist/
           if-no-files-found: error
 
@@ -60,9 +64,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          Compress-Archive -Path widget-dist/* -DestinationPath PoEHub-0.1.6.zip -Force
-          gh release view v0.1.6 --repo ${{ github.repository }} *> $null
+          Compress-Archive -Path widget-dist/* -DestinationPath PoEHub-0.2.0.zip -Force
+          gh release view v0.2.0 --repo ${{ github.repository }} *> $null
           if ($LASTEXITCODE -ne 0) {
-            gh release create v0.1.6 PoEHub-0.1.6.zip widget-dist/PoEHub.icuewidget --repo ${{ github.repository }} --target ${{ github.sha }} --title 'PoEHub v0.1.6' --notes 'Improved glanceable Edge stats and grouped build targets, clear milestones, reviewed tab, hidden opaque identifiers and stable heartbeat rendering. Includes Windows companion and official iCUE package.'
+            gh release create v0.2.0 PoEHub-0.2.0.zip widget-dist/PoEHub.icuewidget --repo ${{ github.repository }} --target ${{ github.sha }} --title 'PoEHub v0.2.0' --notes 'Broad MVP: activity, rewards, area generation, historical named events, passive dictionary, manual equipment/objectives, guide links, diagnostics and Edge progression panel.'
             if ($LASTEXITCODE -ne 0) { throw 'Release publish failed' }
           }

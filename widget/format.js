@@ -1,6 +1,6 @@
 (function(root){
 "use strict";
-const slots={weapon:"Weapon",weapon1:"Weapon 1",weapon2:"Weapon 2",mainhand:"Main hand",offhand:"Off hand",helm:"Helmet",helmet:"Helmet",bodyarmour:"Body armour",bodyarmor:"Body armour",body:"Body armour",chest:"Body armour",gloves:"Gloves",boots:"Boots",belt:"Belt",amulet:"Amulet",ring:"Ring",ring1:"Ring 1",ring2:"Ring 2",leftfinger:"Left ring",rightfinger:"Right ring",flask:"Flask",flask1:"Flask 1",flask2:"Flask 2",charm:"Charm",charm1:"Charm 1",charm2:"Charm 2",charm3:"Charm 3",shield:"Shield",quiver:"Quiver"};
+const slots={weapon:"Weapon",weapon1:"Weapon 1",weapon2:"Weapon 2",mainhand:"Main hand",offhand:"Off hand",helm:"Helmet",helmet:"Helmet",bodyarmour:"Body armour",bodyarmor:"Body armour",bodyarmour1:"Body armour",bodyarmor1:"Body armour",helmet1:"Helmet",helm1:"Helmet",gloves1:"Gloves",boots1:"Boots",belt1:"Belt",amulet1:"Amulet",body:"Body armour",chest:"Body armour",gloves:"Gloves",boots:"Boots",belt:"Belt",amulet:"Amulet",ring:"Ring",ring1:"Ring 1",ring2:"Ring 2",leftfinger:"Left ring",rightfinger:"Right ring",flask:"Flask",flask1:"Flask 1",flask2:"Flask 2",charm:"Charm",charm1:"Charm 1",charm2:"Charm 2",charm3:"Charm 3",shield:"Shield",quiver:"Quiver"};
 function readable(raw){
  return String(raw||"").trim().replace(/([a-z])([A-Z])/g,"$1 $2").replace(/([A-Za-z])(\d+)/g,"$1 $2").replace(/_/g," ").replace(/\s+/g," ").trim();
 }
@@ -12,7 +12,7 @@ function targetView(t){
  const supplied=typeof t.displayName==="string"&&t.displayName.trim()?t.displayName.trim():null;
  if(cat==="Passive"){
    const name=supplied||readable(t.title);
-   const opaque=isOpaque(String(r.id||name))||isOpaque(name.replace(/\s+\(set \d+\)$/,""));
+   const opaque=!supplied;
    return {title:opaque&&!supplied?"Unnamed passive node":name,detail:t.detail||"",raw:opaque?String(r.id||t.title):"",opaque:opaque&&!supplied};
  }
  if(cat==="Gear"){

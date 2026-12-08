@@ -91,6 +91,8 @@ Label 'Save confirms this character live. Restart only if the log path changes.'
 $save=Button 'Save' 16 364 110
 $start=Button 'Save && Start' 137 364 150
 $close=Button 'Close' 575 364 109
+$tools=Button 'Tools && Notes' 302 364 150
+$tools.Add_Click({Start-Process -FilePath (Join-Path $PSScriptRoot 'Tools-PoEHub.cmd') -WorkingDirectory $PSScriptRoot})
 function Load-Profile {
     $p=$profiles[$combo.Text]
     $level.Text=if($p){[string]$p.level}else{''}

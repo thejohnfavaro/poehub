@@ -1,4 +1,4 @@
-# PoEHub — 0.1.1
+# PoEHub — 0.1.2
 
 Local-first Path of Exile 2 statistics and optional build guidance for CORSAIR XENEON EDGE. Independent from Arcane Vault.
 
